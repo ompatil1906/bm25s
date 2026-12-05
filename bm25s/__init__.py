@@ -830,8 +830,21 @@ class BM25:
                     )
                 query_tokens = tokenization.Tokenized(ids=ids, vocab=vocab)
 
+        # Detect if the index was built from token IDs (int keys in vocab_dict)
+        index_is_id_based = bool(self.vocab_dict) and isinstance(next(iter(self.vocab_dict.keys())), int)
+
         if isinstance(query_tokens, tokenization.Tokenized):
-            query_tokens = tokenization.convert_tokenized_to_string_list(query_tokens)
+            if index_is_id_based:
+                # Use the token IDs directly; the query vocab is irrelevant for ID-based indexes
+                query_tokens = query_tokens.ids
+            else:
+                query_tokens = tokenization.convert_tokenized_to_string_list(query_tokens)
+        elif index_is_id_based and isinstance(query_tokens, list) and query_tokens and isinstance(query_tokens[0], list) and query_tokens[0] and isinstance(query_tokens[0][0], str):
+            raise ValueError(
+                "This index was built from token IDs and has no string vocabulary. "
+                "Pass token IDs (list of list of int), a Tokenized object, or a (ids, vocab) tuple. "
+                "String queries are not supported for ID-based indexes."
+            )
 
         corpus = corpus if corpus is not None else self.corpus
 
